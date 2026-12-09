@@ -5,6 +5,7 @@ import com.duntalk.domain.item.dto.SaleSummaryDto;
 import com.duntalk.domain.item.entity.Item;
 import com.duntalk.domain.item.entity.ItemSaleHistory;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -22,6 +23,20 @@ public interface ItemSaleHistoryRepository extends JpaRepository<ItemSaleHistory
     List<SaleSummaryDto> findSaleSummary(@Param("start") LocalDateTime start,
                                          @Param("end") LocalDateTime end);
 
-    Optional<ItemSaleHistory> findFirstByItemOrderBySoldDateDescIdDesc(Item item);
+    @Query("""
+    SELECT h
+    FROM ItemSaleHistory h
+    WHERE h.item = :item
+      AND h.soldDate = (
+          SELECT MAX(h2.soldDate)
+          FROM ItemSaleHistory h2
+          WHERE h2.item = :item
+      )
+    """)
+    List<ItemSaleHistory> findLatestGroupByItem(@Param("item") Item item);
+
+    @Modifying
+    @Query("DELETE FROM ItemSaleHistory a WHERE a.soldDate < :cutoff")
+    int deleteBefore(@Param("cutoff") LocalDateTime cutoff);
 
 }
